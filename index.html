@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>FluentPal — AI英语口语伙伴</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --indigo: #6366f1;
+    --emerald: #34d399;
+    --bg: #040a14;
+    --surface: #0d1626;
+    --border: rgba(99,102,241,0.15);
+    --text: #e8edf5;
+    --muted: #6b7a99;
+    --glow-indigo: rgba(99,102,241,0.25);
+    --glow-emerald: rgba(52,211,153,0.2);
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', 'Noto Sans SC', sans-serif;
+    font-weight: 400;
+    overflow-x: hidden;
+  }
+
+  /* ── NOISE TEXTURE OVERLAY ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none; opacity: .5;
+  }
+
+  /* ── MESH BG ── */
+  .mesh {
+    position: absolute; inset: 0; z-index: 0; overflow: hidden;
+  }
+  .mesh::before {
+    content: '';
+    position: absolute;
+    width: 800px; height: 800px;
+    top: -200px; left: 50%; transform: translateX(-50%);
+    background: radial-gradient(circle, rgba(99,102,241,0.18) 0%, transparent 70%);
+    border-radius: 50%;
+    filter: blur(60px);
+  }
+  .mesh::after {
+    content: '';
+    position: absolute;
+    width: 500px; height: 500px;
+    top: 200px; right: -100px;
+    background: radial-gradient(circle, rgba(52,211,153,0.12) 0%, transparent 70%);
+    border-radius: 50%;
+    filter: blur(80px);
+  }
+
+  section { position: relative; z-index: 1; }
+
+  /* ── NAV ── */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    padding: 20px 40px;
+    display: flex; justify-content: space-between; align-items: center;
+    background: rgba(4,10,20,0.7);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid rgba(99,102,241,0.08);
+  }
+  .logo {
+    display: flex; align-items: center; gap: 10px;
+    font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.2rem;
+    letter-spacing: -0.02em;
+  }
+  .logo-icon {
+    width: 32px; height: 32px;
+    background: linear-gradient(135deg, var(--indigo), var(--emerald));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1rem; font-weight: 900; color: white;
+  }
+  .nav-cta {
+    padding: 9px 22px;
+    background: var(--indigo); color: white;
+    border: none; border-radius: 50px; cursor: pointer;
+    font-family: 'DM Sans', sans-serif; font-size: 0.9rem; font-weight: 500;
+    transition: all .2s;
+    text-decoration: none;
+  }
+  .nav-cta:hover { background: #4f52e8; transform: translateY(-1px); }
+
+  /* ── HERO ── */
+  .hero {
+    min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center;
+    padding: 120px 24px 80px;
+    overflow: hidden;
+  }
+  .hero .mesh::before { top: -100px; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 16px;
+    border: 1px solid var(--border);
+    border-radius: 50px;
+    font-size: 0.78rem; color: var(--emerald);
+    background: rgba(52,211,153,0.06);
+    margin-bottom: 32px;
+    animation: fadeUp .6s ease both;
+  }
+  .badge-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--emerald);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50% { opacity: .5; transform: scale(.8); }
+  }
+
+  h1 {
+    font-family: 'Syne', sans-serif; font-weight: 800;
+    font-size: clamp(2.6rem, 7vw, 5rem);
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+    margin-bottom: 12px;
+    animation: fadeUp .7s .1s ease both;
+  }
+  .h1-zh { display: block; }
+  .h1-en {
+    display: block;
+    background: linear-gradient(90deg, var(--indigo), var(--emerald));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .hero-sub {
+    font-size: clamp(1rem, 2.5vw, 1.2rem);
+    color: var(--muted); max-width: 520px;
+    line-height: 1.7; margin-bottom: 44px;
+    animation: fadeUp .7s .2s ease both;
+  }
+
+  .hero-actions {
+    display: flex; gap: 14px; flex-wrap: wrap; justify-content: center;
+    animation: fadeUp .7s .3s ease both;
+  }
+  .btn-primary {
+    padding: 14px 32px;
+    background: linear-gradient(135deg, var(--indigo), #4338ca);
+    color: white; border: none; border-radius: 50px;
+    font-size: 1rem; font-weight: 500; cursor: pointer;
+    box-shadow: 0 0 40px rgba(99,102,241,0.35);
+    transition: all .25s; text-decoration: none;
+    display: inline-flex; align-items: center; gap: 8px;
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 0 55px rgba(99,102,241,0.5); }
+  .btn-secondary {
+    padding: 14px 28px;
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 50px; font-size: 1rem; cursor: pointer;
+    transition: all .25s; text-decoration: none;
+  }
+  .btn-secondary:hover { border-color: var(--indigo); color: var(--indigo); }
+
+  /* ── WAVEFORM VISUAL ── */
+  .waveform-demo {
+    margin-top: 64px;
+    width: 100%; max-width: 680px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 32px;
+    animation: fadeUp .8s .4s ease both;
+    box-shadow: 0 40px 80px rgba(0,0,0,0.4), 0 0 0 1px rgba(99,102,241,0.05);
+    position: relative; overflow: hidden;
+  }
+  .waveform-demo::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(135deg, rgba(99,102,241,0.04), rgba(52,211,153,0.03));
+  }
+  .app-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 24px;
+  }
+  .app-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1rem; }
+  .live-badge {
+    font-size: 0.7rem; padding: 3px 10px;
+    background: rgba(52,211,153,0.1); color: var(--emerald);
+    border: 1px solid rgba(52,211,153,0.2); border-radius: 50px;
+  }
+  .waveform {
+    display: flex; align-items: center; justify-content: center;
+    gap: 3px; height: 64px; margin-bottom: 24px;
+  }
+  .bar {
+    width: 4px; border-radius: 2px;
+    background: linear-gradient(to top, var(--indigo), var(--emerald));
+    animation: wave var(--d, 1s) var(--delay, 0s) ease-in-out infinite alternate;
+  }
+  @keyframes wave {
+    from { height: 4px; opacity: .4; }
+    to { height: var(--h, 40px); opacity: 1; }
+  }
+  .transcript-lines { text-align: left; space-y: 8px; }
+  .t-line {
+    display: flex; gap: 10px; align-items: flex-start;
+    margin-bottom: 10px; font-size: 0.85rem; line-height: 1.5;
+  }
+  .t-role {
+    font-size: 0.7rem; padding: 2px 8px; border-radius: 50px; 
+    white-space: nowrap; margin-top: 2px; font-weight: 500;
+  }
+  .t-role.user { background: rgba(99,102,241,0.15); color: #a5b4fc; }
+  .t-role.ai { background: rgba(52,211,153,0.12); color: var(--emerald); }
+  .t-text { color: #c8d0e0; }
+  .t-correction {
+    color: var(--emerald); font-size: 0.78rem; margin-top: 2px;
+    font-style: italic;
+  }
+
+  /* ── PAIN SECTION ── */
+  .pain {
+    padding: 100px 24px;
+    max-width: 1100px; margin: 0 auto;
+  }
+  .section-tag {
+    font-size: 0.75rem; letter-spacing: .15em; text-transform: uppercase;
+    color: var(--indigo); margin-bottom: 16px; font-weight: 500;
+  }
+  .section-title {
+    font-family: 'Syne', sans-serif; font-weight: 800;
+    font-size: clamp(1.8rem, 4vw, 2.8rem);
+    letter-spacing: -0.02em; line-height: 1.15;
+    margin-bottom: 16px;
+  }
+  .section-sub { color: var(--muted); font-size: 1.05rem; max-width: 500px; line-height: 1.7; margin-bottom: 56px; }
+
+  .pain-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+  .pain-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 20px; padding: 28px;
+    transition: border-color .25s, transform .25s;
+  }
+  .pain-card:hover { border-color: rgba(99,102,241,0.35); transform: translateY(-3px); }
+  .pain-icon { font-size: 2rem; margin-bottom: 16px; }
+  .pain-title { font-size: 1.1rem; font-weight: 600; margin-bottom: 8px; }
+  .pain-desc { color: var(--muted); font-size: 0.9rem; line-height: 1.6; }
+  .pain-zh { color: #7a8aaa; font-size: 0.82rem; margin-top: 6px; }
+
+  /* ── HOW IT WORKS ── */
+  .how {
+    padding: 100px 24px;
+    background: linear-gradient(180deg, transparent, rgba(99,102,241,0.03) 50%, transparent);
+  }
+  .how-inner { max-width: 900px; margin: 0 auto; text-align: center; }
+  .steps {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 32px; margin-top: 56px; text-align: left;
+  }
+  .step { position: relative; padding: 32px; }
+  .step-num {
+    font-family: 'Syne', sans-serif; font-size: 3.5rem; font-weight: 800;
+    line-height: 1; margin-bottom: 16px;
+    background: linear-gradient(135deg, rgba(99,102,241,0.3), rgba(52,211,153,0.2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .step-title { font-size: 1.15rem; font-weight: 600; margin-bottom: 8px; }
+  .step-desc { color: var(--muted); font-size: 0.9rem; line-height: 1.65; }
+  .step-divider {
+    display: flex; align-items: center; justify-content: center;
+    color: var(--border); font-size: 1.5rem; padding-top: 32px;
+  }
+
+  /* ── FEATURES ── */
+  .features { padding: 100px 24px; max-width: 1100px; margin: 0 auto; }
+  .feature-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; margin-top: 56px; }
+  .feature-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px; padding: 32px;
+    transition: all .25s;
+    position: relative; overflow: hidden;
+  }
+  .feature-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--indigo), var(--emerald));
+    transform: scaleX(0); transform-origin: left;
+    transition: transform .3s;
+  }
+  .feature-card:hover::before { transform: scaleX(1); }
+  .feature-card:hover { transform: translateY(-3px); border-color: rgba(99,102,241,0.3); }
+  .feature-icon {
+    width: 48px; height: 48px; border-radius: 12px; margin-bottom: 20px;
+    display: flex; align-items: center; justify-content: center; font-size: 1.4rem;
+    background: rgba(99,102,241,0.1); border: 1px solid rgba(99,102,241,0.2);
+  }
+  .feature-title { font-size: 1.1rem; font-weight: 600; margin-bottom: 8px; }
+  .feature-desc { color: var(--muted); font-size: 0.9rem; line-height: 1.65; }
+  .feature-label {
+    display: inline-block; margin-top: 14px;
+    font-size: 0.72rem; color: var(--emerald);
+    background: rgba(52,211,153,0.08); border: 1px solid rgba(52,211,153,0.15);
+    padding: 3px 10px; border-radius: 50px;
+  }
+
+  /* ── TESTIMONIAL ── */
+  .testimonial {
+    padding: 80px 24px;
+    text-align: center;
+  }
+  .quote-card {
+    max-width: 640px; margin: 0 auto;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 24px; padding: 48px 40px;
+    position: relative;
+  }
+  .quote-mark { font-size: 4rem; line-height: .8; color: var(--indigo); font-family: Georgia, serif; margin-bottom: 16px; opacity: .5; }
+  .quote-text { font-size: 1.15rem; line-height: 1.75; color: #c8d0e0; margin-bottom: 24px; }
+  .quote-author { color: var(--muted); font-size: 0.9rem; }
+  .quote-author strong { color: var(--text); }
+
+  /* ── PRICING ── */
+  .pricing { padding: 100px 24px; max-width: 800px; margin: 0 auto; text-align: center; }
+  .pricing-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 56px; }
+  @media(max-width: 580px) { .pricing-grid { grid-template-columns: 1fr; } }
+  .price-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 24px; padding: 36px 28px;
+    text-align: left; position: relative; overflow: hidden;
+  }
+  .price-card.featured {
+    border-color: rgba(99,102,241,0.5);
+    background: linear-gradient(135deg, rgba(99,102,241,0.08), rgba(52,211,153,0.04));
+  }
+  .price-card.featured::after {
+    content: '推荐';
+    position: absolute; top: 20px; right: 20px;
+    font-size: 0.7rem; padding: 4px 12px;
+    background: var(--indigo); color: white;
+    border-radius: 50px;
+  }
+  .price-name { font-size: 0.85rem; font-weight: 500; color: var(--muted); margin-bottom: 12px; letter-spacing: .08em; text-transform: uppercase; }
+  .price-amount { font-family: 'Syne', sans-serif; font-size: 2.8rem; font-weight: 800; letter-spacing: -0.03em; }
+  .price-period { font-size: 0.85rem; color: var(--muted); margin-left: 4px; }
+  .price-desc { font-size: 0.9rem; color: var(--muted); margin: 12px 0 24px; line-height: 1.6; }
+  .price-features { list-style: none; margin-bottom: 28px; }
+  .price-features li { font-size: 0.88rem; color: #a8b4cc; padding: 6px 0; display: flex; align-items: center; gap: 8px; }
+  .price-features li::before { content: '✓'; color: var(--emerald); font-weight: 700; }
+  .price-features li.na { color: var(--muted); opacity: .5; }
+  .price-features li.na::before { content: '–'; color: var(--muted); }
+  .price-btn {
+    width: 100%; padding: 12px;
+    border-radius: 50px; font-size: 0.95rem; font-weight: 500;
+    cursor: pointer; transition: all .2s; border: none;
+    text-align: center; display: block; text-decoration: none;
+  }
+  .price-btn.free { background: rgba(255,255,255,0.05); color: var(--text); border: 1px solid var(--border); }
+  .price-btn.free:hover { background: rgba(255,255,255,0.1); }
+  .price-btn.pro { background: linear-gradient(135deg, var(--indigo), #4338ca); color: white; box-shadow: 0 0 30px rgba(99,102,241,0.3); }
+  .price-btn.pro:hover { transform: translateY(-1px); box-shadow: 0 0 45px rgba(99,102,241,0.45); }
+
+  /* ── CTA FINAL ── */
+  .cta-final {
+    padding: 120px 24px;
+    text-align: center; position: relative; overflow: hidden;
+  }
+  .cta-final .mesh::before {
+    top: -100px; width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(99,102,241,0.2) 0%, transparent 70%);
+  }
+  .cta-final h2 {
+    font-family: 'Syne', sans-serif; font-weight: 800;
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    letter-spacing: -0.03em; margin-bottom: 20px;
+  }
+  .cta-final p { color: var(--muted); font-size: 1.1rem; margin-bottom: 40px; }
+  .cta-note { font-size: 0.8rem; color: var(--muted); margin-top: 16px; opacity: .7; }
+
+  /* ── FOOTER ── */
+  footer {
+    padding: 40px 24px;
+    border-top: 1px solid rgba(255,255,255,0.04);
+    display: flex; justify-content: space-between; align-items: center;
+    flex-wrap: wrap; gap: 12px;
+    color: var(--muted); font-size: 0.82rem;
+    max-width: 1100px; margin: 0 auto;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @media(max-width: 600px) {
+    nav { padding: 16px 20px; }
+    .hero { padding: 100px 20px 60px; }
+    .waveform-demo { padding: 24px; }
+    .pain, .features { padding: 64px 20px; }
+    .pricing { padding: 64px 20px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="logo">
+    <div class="logo-icon">F</div>
+    FluentPal
+  </div>
+  <a href="#pricing" class="nav-cta">免费开始</a>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="mesh"></div>
+
+  <div class="badge">
+    <span class="badge-dot"></span>
+    由 Gemini AI 实时驱动 · Powered by Gemini Live
+  </div>
+
+  <h1>
+    <span class="h1-zh">告别哑巴英语</span>
+    <span class="h1-en">Speak English<br>Like You Mean It</span>
+  </h1>
+
+  <p class="hero-sub">
+    7×24小时的 AI 英语对话伙伴。实时纠错、激活词汇、模拟真实对话场景——专为华人英语学习者设计。
+  </p>
+
+  <div class="hero-actions">
+    <a href="#pricing" class="btn-primary">
+      🎙 免费开始练口语
+    </a>
+    <a href="#how" class="btn-secondary">了解如何工作</a>
+  </div>
+
+  <!-- APP MOCKUP -->
+  <div class="waveform-demo">
+    <div class="app-header">
+      <span class="app-title">FluentPal · AI English Partner</span>
+      <span class="live-badge">● Live</span>
+    </div>
+
+    <div class="waveform">
+      <div class="bar" style="--h:18px;--d:0.9s;--delay:0s"></div>
+      <div class="bar" style="--h:38px;--d:0.8s;--delay:0.05s"></div>
+      <div class="bar" style="--h:52px;--d:1.1s;--delay:0.1s"></div>
+      <div class="bar" style="--h:44px;--d:0.95s;--delay:0.15s"></div>
+      <div class="bar" style="--h:60px;--d:0.85s;--delay:0.2s"></div>
+      <div class="bar" style="--h:48px;--d:1.0s;--delay:0.25s"></div>
+      <div class="bar" style="--h:36px;--d:0.9s;--delay:0.3s"></div>
+      <div class="bar" style="--h:56px;--d:1.2s;--delay:0.35s"></div>
+      <div class="bar" style="--h:42px;--d:0.88s;--delay:0.4s"></div>
+      <div class="bar" style="--h:30px;--d:1.05s;--delay:0.45s"></div>
+      <div class="bar" style="--h:50px;--d:0.92s;--delay:0.5s"></div>
+      <div class="bar" style="--h:22px;--d:0.82s;--delay:0.55s"></div>
+      <div class="bar" style="--h:46px;--d:1.15s;--delay:0.6s"></div>
+      <div class="bar" style="--h:58px;--d:0.95s;--delay:0.65s"></div>
+      <div class="bar" style="--h:34px;--d:0.87s;--delay:0.7s"></div>
+      <div class="bar" style="--h:52px;--d:1.0s;--delay:0.75s"></div>
+      <div class="bar" style="--h:40px;--d:0.93s;--delay:0.8s"></div>
+      <div class="bar" style="--h:26px;--d:1.1s;--delay:0.85s"></div>
+      <div class="bar" style="--h:48px;--d:0.9s;--delay:0.9s"></div>
+      <div class="bar" style="--h:16px;--d:0.85s;--delay:0.95s"></div>
+    </div>
+
+    <div class="transcript-lines">
+      <div class="t-line">
+        <span class="t-role user">你</span>
+        <div>
+          <div class="t-text">I think AI is very very good for learning English...</div>
+          <div class="t-correction">💡 Try: "I think AI is genuinely transformative for language learning..."</div>
+        </div>
+      </div>
+      <div class="t-line">
+        <span class="t-role ai">AI</span>
+        <div>
+          <div class="t-text">That's a solid take! Give me 3 reasons why — and try to avoid using "good" or "very" this time. Go!</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PAIN POINTS -->
+<section class="pain">
+  <p class="section-tag">你是否也有这些困扰</p>
+  <h2 class="section-title">英语学了十几年，<br>开口还是卡壳？</h2>
+  <p class="section-sub">大量华人英语学习者面临同一个问题：被动词汇巨大，但主动开口几乎为零。</p>
+
+  <div class="pain-grid">
+    <div class="pain-card">
+      <div class="pain-icon">🔇</div>
+      <div class="pain-title">开口就紧张</div>
+      <p class="pain-desc">真实对话中脑子空白、找不到词、或者一直用"very good"这种小学词汇。</p>
+      <p class="pain-zh">词汇量有，但嘴就是说不出来</p>
+    </div>
+    <div class="pain-card">
+      <div class="pain-icon">🤖</div>
+      <div class="pain-title">Chinglish 思维定势</div>
+      <p class="pain-desc">"I very like it"、"today weather very nice"——中式英语根深蒂固，很难靠自己发现。</p>
+      <p class="pain-zh">自己说错了都不知道</p>
+    </div>
+    <div class="pain-card">
+      <div class="pain-icon">⏰</div>
+      <div class="pain-title">没有真实对话机会</div>
+      <p class="pain-desc">找语伴贵、时差难配合、母语者说话太快——每天能练口语的时间少之又少。</p>
+      <p class="pain-zh">想练，但根本找不到人陪你说</p>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="how" id="how">
+  <div class="how-inner">
+    <p class="section-tag">工作原理</p>
+    <h2 class="section-title">三步开始你的对话</h2>
+    <p class="section-sub" style="margin: 0 auto 0;">无需下载，打开浏览器即用。</p>
+
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">01</div>
+        <div class="step-title">选择口音 & 声音</div>
+        <p class="step-desc">美式、英式、澳式——选你想练的方向，AI 会完全切换到对应的语言习惯、俚语和文化语境。</p>
+      </div>
+      <div class="step">
+        <div class="step-num">02</div>
+        <div class="step-title">按下麦克风，直接开聊</div>
+        <p class="step-desc">Gemini Live 实时双向音频流，AI 听你说话，即时回应。对话节奏和真人一模一样，没有延迟感。</p>
+      </div>
+      <div class="step">
+        <div class="step-num">03</div>
+        <div class="step-title">结束后获得学习报告</div>
+        <p class="step-desc">AI 自动分析整段对话，生成本次错误纠正、新词汇清单、语法要点和个性化建议——你的私人英语教练反馈。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section class="features">
+  <p class="section-tag">核心功能</p>
+  <h2 class="section-title">专为华人学习者<br>打造的每一个细节</h2>
+
+  <div class="feature-grid">
+    <div class="feature-card">
+      <div class="feature-icon">🗣️</div>
+      <div class="feature-title">实时语音对话</div>
+      <p class="feature-desc">基于 Gemini Live 原生音频模型，真正的实时双向流式对话，AI 能听出你的语气、停顿，像真人一样自然回应。</p>
+      <span class="feature-label">Real-time Audio</span>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">💡</div>
+      <div class="feature-title">主动词汇激活器</div>
+      <p class="feature-desc">你说"very good"，AI 会推荐"fantastic / solid / spot-on"——持续把你被动词汇库里的词激活成开口习惯。</p>
+      <span class="feature-label">Vocabulary Activator</span>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🎯</div>
+      <div class="feature-title">Chinglish 精准纠错</div>
+      <p class="feature-desc">每次对话只纠正2-3个关键错误，不打断对话流，帮你在不自知中消除中式英语思维。</p>
+      <span class="feature-label">Smart Correction</span>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🌍</div>
+      <div class="feature-title">多口音 + 辩论模式</div>
+      <p class="feature-desc">美式 / 英式 / 澳式口音随时切换。遇到你感兴趣的话题，AI 自动切入辩论模式，逼你用英语深度思考。</p>
+      <span class="feature-label">Accent & Debate</span>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">📝</div>
+      <div class="feature-title">AI 课后学习报告</div>
+      <p class="feature-desc">每次对话后自动生成结构化笔记：错误纠正 → 新词汇 → 语法回顾 → 教练建议。复习不再靠记忆。</p>
+      <span class="feature-label">Session Summary</span>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">⚡</div>
+      <div class="feature-title">随开随用，无需下载</div>
+      <p class="feature-desc">纯浏览器运行，打开链接即可开始。等车、午休、睡前——碎片时间都能练，没有 App 安装的门槛。</p>
+      <span class="feature-label">Zero Install</span>
+    </div>
+  </div>
+</section>
+
+<!-- TESTIMONIAL -->
+<section class="testimonial">
+  <div class="quote-card">
+    <div class="quote-mark">"</div>
+    <p class="quote-text">以前找语伴要凑时间、还怕说错丢人。现在半夜想练就练，AI 不会笑话你，还能帮你记下每次的问题——这才是我需要的练习方式。</p>
+    <p class="quote-author"><strong>Emma W.</strong> · 奥克兰，移民3年 · 每天练习 15 分钟</p>
+  </div>
+</section>
+
+<!-- PRICING -->
+<section class="pricing" id="pricing">
+  <p class="section-tag">定价</p>
+  <h2 class="section-title">简单透明，从免费开始</h2>
+  <p class="section-sub" style="margin: 12px auto 0;">无需信用卡，随时可以升级。</p>
+
+  <div class="pricing-grid">
+    <div class="price-card">
+      <div class="price-name">免费版 Free</div>
+      <div class="price-amount">$0 <span class="price-period">/ 月</span></div>
+      <p class="price-desc">体验核心功能，感受 AI 对话伙伴的不同。</p>
+      <ul class="price-features">
+        <li>每日 2 次对话（每次最长 10 分钟）</li>
+        <li>实时语音对话</li>
+        <li>基础口音选择</li>
+        <li class="na">完整会话学习报告</li>
+        <li class="na">词汇本 & 历史记录</li>
+        <li class="na">无限对话时长</li>
+      </ul>
+      <a href="https://ai-polyglot-learning.vercel.app" target="_blank" class="price-btn free">免费开始</a>
+    </div>
+
+    <div class="price-card featured">
+      <div class="price-name">专业版 Pro</div>
+      <div class="price-amount">$15 <span class="price-period">/ 月</span></div>
+      <p class="price-desc">认真提升英语的你，值得一个全力以赴的练习伙伴。</p>
+      <ul class="price-features">
+        <li>无限对话次数 & 时长</li>
+        <li>实时语音对话</li>
+        <li>全部口音 & 声线</li>
+        <li>完整会话学习报告</li>
+        <li>词汇本 & 历史记录</li>
+        <li>优先响应速度</li>
+      </ul>
+      <a href="https://ai-polyglot-learning.vercel.app" target="_blank" class="price-btn pro">升级 Pro — NZD $15/月</a>
+    </div>
+  </div>
+</section>
+
+<!-- FINAL CTA -->
+<section class="cta-final">
+  <div class="mesh"></div>
+  <h2>今天，开口说第一句话</h2>
+  <p>不需要准备，不需要完美——只需要开始说话。</p>
+  <a href="https://ai-polyglot-learning.vercel.app" target="_blank" class="btn-primary" style="font-size:1.1rem; padding: 16px 40px;">
+    🎙 免费开始对话
+  </a>
+  <p class="cta-note">无需注册信用卡 · 30秒内开始 · 随时取消</p>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="logo" style="font-size: 1rem;">
+    <div class="logo-icon" style="width:24px;height:24px;font-size:.8rem;">F</div>
+    FluentPal
+  </div>
+  <span>© 2025 FluentPal · Built for Chinese English Learners</span>
+  <span>ai-polyglot-learning.vercel.app</span>
+</footer>
+
+</body>
+</html>
